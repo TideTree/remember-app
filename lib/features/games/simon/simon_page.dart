@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remember/features/games/simon/simon_controller.dart';
+import 'package:remember/features/settings/settings_controller.dart';
 
 class SimonPage extends ConsumerWidget {
   const SimonPage({super.key});
@@ -10,6 +11,7 @@ class SimonPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(simonControllerProvider);
     final ctrl = ref.read(simonControllerProvider.notifier);
+    final settings = ref.watch(settingsControllerProvider);
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -29,6 +31,7 @@ class SimonPage extends ConsumerWidget {
           _Board(
             highlightIndex: state.highlightIndex,
             enableTap: state.phase == SimonPhase.input,
+            showLabels: settings.colorBlindFriendly,
             onTap: (i) => ctrl.press(i),
           ),
           const SizedBox(height: 16),
@@ -91,17 +94,20 @@ class SimonPage extends ConsumerWidget {
 class _Board extends StatelessWidget {
   final int? highlightIndex;
   final bool enableTap;
+  final bool showLabels;
   final ValueChanged<int> onTap;
 
   const _Board({
     required this.highlightIndex,
     required this.enableTap,
+    required this.showLabels,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = <Color>[Colors.red, Colors.green, Colors.blue, Colors.yellow];
+    final labels = ['A', 'B', 'C', 'D'];
 
     return Center(
       child: SizedBox(
@@ -122,6 +128,8 @@ class _Board extends StatelessWidget {
               color: c,
               on: isOn,
               enabled: enableTap,
+              showLabel: showLabels,
+              label: labels[i],
               onTap: () => onTap(i),
             );
           },
@@ -135,17 +143,23 @@ class _Pad extends StatelessWidget {
   final Color color;
   final bool on;
   final bool enabled;
+  final bool showLabel;
+  final String label;
   final VoidCallback onTap;
   const _Pad({
     required this.color,
     required this.on,
     required this.enabled,
+    required this.showLabel,
+    required this.label,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final base = on ? color : color.withValues(alpha: 0.6);
+    final brightness = ThemeData.estimateBrightnessForColor(base);
+    final textColor = brightness == Brightness.dark ? Colors.white : Colors.black;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       decoration: BoxDecoration(
@@ -166,6 +180,18 @@ class _Pad extends StatelessWidget {
         child: InkWell(
           onTap: enabled ? onTap : null,
           borderRadius: BorderRadius.circular(12),
+          child: showLabel
+              ? Center(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 36,
+                      fontWeight: FontWeight.bold,
+                      color: textColor,
+                    ),
+                  ),
+                )
+              : null,
         ),
       ),
     );

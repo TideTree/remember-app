@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:remember/core/daily.dart';
+import 'package:remember/features/settings/settings_controller.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -9,6 +10,7 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prog = ref.watch(todayProgressProvider);
+    final settings = ref.watch(settingsControllerProvider);
     String nextPath;
     String cta;
     if (!prog.simon) {
@@ -28,6 +30,20 @@ class HomePage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (settings.reminderEnabled) ...[
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('每日提醒已开启'),
+              subtitle: Text(
+                settings.reminderTime == null
+                    ? '为保持训练习惯，请在设置中选择提醒时间。'
+                    : '今日 ${settings.reminderTime!.format(context)} 提醒您完成训练。',
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
