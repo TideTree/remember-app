@@ -34,6 +34,20 @@ class Storage {
     }
     return res;
   }
+
+  T? getSetting<T>(String key) {
+    final value = settings.get(key);
+    if (value is T) return value;
+    return null;
+  }
+
+  Future<void> setSetting<T>(String key, T value) async {
+    await settings.put(key, value);
+  }
+
+  Future<void> deleteSetting(String key) async {
+    await settings.delete(key);
+  }
 }
 
 final storageProvider = Provider<Storage>((ref) {
