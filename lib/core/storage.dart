@@ -1,36 +1,26 @@
-import 'package:hive/hive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive/hive.dart';
+import 'package:remember/core/data/training_record.dart';
 
+/// 统一的存储接口：训练记录强类型化 + 设置键值对。
 class Storage {
   final Box history;
   final Box settings;
   Storage({required this.history, required this.settings});
 
-  Future<void> addHistory({
-    required String game,
-    required int score,
-    required int level,
-    int? durationMs,
-    DateTime? at,
-    Map<String, dynamic>? extra,
-  }) async {
-    await history.add({
-      'game': game,
-      'score': score,
-      'level': level,
-      'durationMs': durationMs,
-      'at': (at ?? DateTime.now()).toIso8601String(),
-      if (extra != null) 'extra': extra,
-    });
+  Future<void> addRecord(TrainingRecord record) async {
+    await history.add(record.toMap());
   }
 
-  List<Map> lastN(int n) {
+  /// 返回最近 n 条训练记录（已按时间倒序读取）。
+  List<TrainingRecord> lastN(int n) {
     final total = history.length;
     final start = (total - n).clamp(0, total);
-    final res = <Map>[];
+    final res = <TrainingRecord>[];
     for (int i = total - 1; i >= start; i--) {
       final v = history.getAt(i);
-      if (v is Map) res.add(v.cast<String, dynamic>());
+      final r = TrainingRecord.tryFromMap(v);
+      if (r != null) res.add(r);
     }
     return res;
   }

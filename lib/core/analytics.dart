@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:remember/core/storage.dart';
+import 'package:remember/core/data/training_record.dart';
+import 'package:remember/core/data/training_repository.dart';
 
 class DailyStat {
   final DateTime day;
@@ -24,38 +25,33 @@ class DailyStat {
 String dayKey(DateTime d) => DateFormat('yyyy-MM-dd').format(DateTime(d.year, d.month, d.day));
 
 List<DailyStat> buildDailyStats(WidgetRef ref, int days) {
-  final storage = ref.read(storageProvider);
-  final items = storage.lastN(500);
-  final now = DateTime.now();
-  final map = <String, List<Map>>{};
-  for (final m in items) {
-    final at = DateTime.tryParse((m['at'] ?? '').toString());
-    if (at == null) continue;
-    final key = dayKey(at);
-    map.putIfAbsent(key, () => []).add(m);
-  }
+  final repo = ref.read(trainingRepositoryProvider);
+  final items = repo.lastN(500);
+  return buildDailyStatsFromRecords(items, days, now: DateTime.now());
+}
+
+List<DailyStat> buildDailyStatsFromRecords(
+  List<TrainingRecord> items,
+  int days, {
+  required DateTime now,
+}) {
   final out = <DailyStat>[];
   for (int i = 0; i < days; i++) {
     final d = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
-    final key = dayKey(d);
-    final list = map[key] ?? const [];
+    final records = items.where((r) => dayKey(r.at) == dayKey(d)).toList();
     int score = 0;
     int duration = 0;
     int levelSum = 0;
     int levelCnt = 0;
     bool simon = false, match = false, nback = false;
-    for (final m in list) {
-      score += (m['score'] as int? ?? 0);
-      duration += (m['durationMs'] as int? ?? 0);
-      final lv = (m['level'] as int?);
-      if (lv != null) {
-        levelSum += lv;
-        levelCnt += 1;
-      }
-      final g = (m['game'] ?? '').toString();
-      if (g == 'simon') simon = true;
-      if (g == 'match') match = true;
-      if (g == 'nback') nback = true;
+    for (final r in records) {
+      score += r.score;
+      duration += r.durationMs ?? 0;
+      levelSum += r.level;
+      levelCnt += 1;
+      if (r.game == TrainingGame.simon) simon = true;
+      if (r.game == TrainingGame.match) match = true;
+      if (r.game == TrainingGame.nback) nback = true;
     }
     final avgLevel = levelCnt == 0 ? 0.0 : levelSum / levelCnt;
     out.add(DailyStat(
@@ -79,6 +75,10 @@ class StreakInfo {
 
 StreakInfo computeStreak(WidgetRef ref, int lookbackDays) {
   final stats = buildDailyStats(ref, lookbackDays);
+  return computeStreakFromStats(stats);
+}
+
+StreakInfo computeStreakFromStats(List<DailyStat> stats) {
   int current = 0;
   for (final s in stats) {
     if (s.simonDone && s.matchDone && s.nbackDone) {
@@ -107,14 +107,18 @@ class BestScores {
 }
 
 BestScores computeBestScores(WidgetRef ref) {
-  final items = ref.read(storageProvider).lastN(1000);
+  final items = ref.read(trainingRepositoryProvider).lastN(1000);
+  return computeBestScoresFromRecords(items);
+}
+
+BestScores computeBestScoresFromRecords(List<TrainingRecord> items) {
   int s = 0, m = 0, n = 0;
   for (final e in items) {
-    final g = (e['game'] ?? '').toString();
-    final sc = e['score'] as int? ?? 0;
-    if (g == 'simon') s = sc > s ? sc : s;
-    if (g == 'match') m = sc > m ? sc : m;
-    if (g == 'nback') n = sc > n ? sc : n;
+    final g = e.game;
+    final sc = e.score;
+    if (g == TrainingGame.simon) s = sc > s ? sc : s;
+    if (g == TrainingGame.match) m = sc > m ? sc : m;
+    if (g == TrainingGame.nback) n = sc > n ? sc : n;
   }
   return BestScores(simon: s, match: m, nback: n);
 }

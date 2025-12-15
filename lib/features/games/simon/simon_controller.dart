@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:remember/core/storage.dart';
+import 'package:remember/core/data/training_record.dart';
+import 'package:remember/core/data/training_repository.dart';
 
 enum SimonPhase { idle, showing, input, success, fail }
 
@@ -115,12 +116,14 @@ class SimonController extends StateNotifier<SimonState> {
       final started = _startAt;
       final duration = started == null ? null : DateTime.now().difference(started).inMilliseconds;
       // fire-and-forget
-      ref.read(storageProvider).addHistory(
-            game: 'simon',
-            score: newScore,
-            level: state.level,
-            durationMs: duration,
-            extra: {'sequence': state.sequence.join(',')},
+      ref.read(trainingRepositoryProvider).add(
+            TrainingRecord.now(
+              game: TrainingGame.simon,
+              score: newScore,
+              level: state.level,
+              durationMs: duration,
+              extra: {'sequence': state.sequence.join(',')},
+            ),
           );
     } else {
       state = state.copyWith(userIndex: nextUserIndex);

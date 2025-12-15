@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:remember/core/storage.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:remember/core/analytics.dart';
+import 'package:remember/core/data/training_record.dart';
+import 'package:remember/core/data/training_repository.dart';
 
 class StatsPage extends ConsumerStatefulWidget {
   const StatsPage({super.key});
@@ -17,14 +18,12 @@ class _StatsPageState extends ConsumerState<StatsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final storage = ref.watch(storageProvider);
-    final items = storage.lastN(300); // 拉取更多供聚合
-    final groups = <String, List<Map>>{};
-    for (final m in items) {
-      final at = DateTime.tryParse(m['at']?.toString() ?? '');
-      if (at == null) continue;
-      final day = DateFormat('yyyy-MM-dd').format(at);
-      groups.putIfAbsent(day, () => []).add(m);
+    final repo = ref.watch(trainingRepositoryProvider);
+    final items = repo.lastN(300); // 拉取更多供聚合
+    final groups = <String, List<TrainingRecord>>{};
+    for (final r in items) {
+      final day = DateFormat('yyyy-MM-dd').format(r.at);
+      groups.putIfAbsent(day, () => []).add(r);
     }
 
     final stats = buildDailyStats(ref, _days);
@@ -87,13 +86,13 @@ class _StatsPageState extends ConsumerState<StatsPage> {
         const Text('最近训练记录'),
         const SizedBox(height: 8),
         ...dayKeys.map((day) {
-          final list = groups[day]!..sort((a, b) => (b['at'] ?? '').compareTo(a['at'] ?? ''));
-          final totalScore = list.fold<int>(0, (p, e) => p + (e['score'] as int? ?? 0));
+          final list = groups[day]!..sort((a, b) => b.at.compareTo(a.at));
+          final totalScore = list.fold<int>(0, (p, e) => p + e.score);
           return Card(
             child: ExpansionTile(
               title: Text('$day  ·  总分 $totalScore'),
               children: [
-                for (final m in list) _HistoryTile(m: m),
+                for (final r in list) _HistoryTile(record: r),
               ],
             ),
           );
@@ -221,48 +220,32 @@ class _DurationBarChart extends StatelessWidget {
 }
 
 class _HistoryTile extends StatelessWidget {
-  final Map m;
-  const _HistoryTile({required this.m});
+  final TrainingRecord record;
+  const _HistoryTile({required this.record});
 
   @override
   Widget build(BuildContext context) {
-    final game = (m['game'] ?? '').toString();
-    final score = m['score'] as int? ?? 0;
-    final level = m['level'] as int? ?? 0;
-    final dur = m['durationMs'] as int?;
-    final at = DateTime.tryParse(m['at']?.toString() ?? '');
-    final t = at == null ? '' : DateFormat('HH:mm').format(at);
+    final game = record.game;
+    final score = record.score;
+    final level = record.level;
+    final dur = record.durationMs;
+    final t = DateFormat('HH:mm').format(record.at);
     return ListTile(
       leading: _leadingForGame(game),
-      title: Text('${_titleForGame(game)} · 分数 $score'),
+      title: Text('${game.displayName} · 分数 $score'),
       subtitle: Text('难度/等级 $level${dur == null ? '' : ' · 用时 ${(dur / 1000).toStringAsFixed(1)}s'}'),
       trailing: Text(t),
     );
   }
 
-  Widget _leadingForGame(String game) {
+  Widget _leadingForGame(TrainingGame game) {
     switch (game) {
-      case 'simon':
+      case TrainingGame.simon:
         return const CircleAvatar(child: Icon(Icons.grid_4x4));
-      case 'match':
+      case TrainingGame.match:
         return const CircleAvatar(child: Icon(Icons.dashboard_customize));
-      case 'nback':
+      case TrainingGame.nback:
         return const CircleAvatar(child: Icon(Icons.font_download));
-      default:
-        return const CircleAvatar(child: Icon(Icons.videogame_asset));
-    }
-  }
-
-  String _titleForGame(String game) {
-    switch (game) {
-      case 'simon':
-        return '颜色序列';
-      case 'match':
-        return '卡片配对';
-      case 'nback':
-        return 'N-back';
-      default:
-        return game;
     }
   }
 }

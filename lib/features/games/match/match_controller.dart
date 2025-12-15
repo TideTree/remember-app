@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:remember/core/storage.dart';
+import 'package:remember/core/data/training_record.dart';
+import 'package:remember/core/data/training_repository.dart';
 
 enum MatchPhase { idle, playing, success }
 
@@ -151,16 +152,19 @@ class MatchController extends StateNotifier<MatchState> {
       );
       if (allMatched) {
         // level up slightly for next start
+        final completedLevel = state.level;
         state = state.copyWith(level: state.level + 1);
         final started = _startAt;
         final duration = started == null ? null : DateTime.now().difference(started).inMilliseconds;
         // fire-and-forget persist
-        ref.read(storageProvider).addHistory(
-              game: 'match',
-              score: state.score,
-              level: state.level,
-              durationMs: duration,
-              extra: {'pairs': _pairsForLevel(state.level - 1)},
+        ref.read(trainingRepositoryProvider).add(
+              TrainingRecord.now(
+                game: TrainingGame.match,
+                score: state.score,
+                level: completedLevel,
+                durationMs: duration,
+                extra: {'pairs': _pairsForLevel(completedLevel)},
+              ),
             );
       }
     } else {

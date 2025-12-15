@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:remember/core/storage.dart';
+import 'package:remember/core/data/training_record.dart';
+import 'package:remember/core/data/training_repository.dart';
 
 class TodayProgress {
   final bool simon;
@@ -10,27 +11,23 @@ class TodayProgress {
 }
 
 final todayProgressProvider = Provider<TodayProgress>((ref) {
-  final storage = ref.watch(storageProvider);
+  final repo = ref.watch(trainingRepositoryProvider);
   final now = DateTime.now();
   final todayKey = '${now.year}-${now.month}-${now.day}';
-  final recent = storage.lastN(60);
-  bool has(String game) {
-    for (final m in recent) {
-      if ((m['game'] ?? '') == game) {
-        final atStr = m['at']?.toString();
-        if (atStr == null) continue;
-        final at = DateTime.tryParse(atStr);
-        if (at == null) continue;
-        final key = '${at.year}-${at.month}-${at.day}';
-        if (key == todayKey) return true;
-      }
+  final recent = repo.lastN(60);
+  bool has(TrainingGame game) {
+    for (final r in recent) {
+      if (r.game != game) continue;
+      final at = r.at;
+      final key = '${at.year}-${at.month}-${at.day}';
+      if (key == todayKey) return true;
     }
     return false;
   }
 
   return TodayProgress(
-    simon: has('simon'),
-    match: has('match'),
-    nback: has('nback'),
+    simon: has(TrainingGame.simon),
+    match: has(TrainingGame.match),
+    nback: has(TrainingGame.nback),
   );
 });

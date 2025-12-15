@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:remember/core/storage.dart';
+import 'package:remember/core/data/training_record.dart';
+import 'package:remember/core/data/training_repository.dart';
 
 enum NBackPhase { idle, running, paused, finished }
 
@@ -183,18 +184,20 @@ class NBackController extends StateNotifier<NBackState> {
     final started = _startAt;
     final duration = started == null ? null : DateTime.now().difference(started).inMilliseconds;
     // persist history (fire-and-forget)
-    ref.read(storageProvider).addHistory(
-          game: 'nback',
-          score: state.score,
-          level: usedN,
-          durationMs: duration,
-          extra: {
-            'correct': state.correct,
-            'mistakes': state.mistakes,
-            'misses': state.misses,
-            'accuracy': accuracy,
-            'length': state.length,
-          },
+    ref.read(trainingRepositoryProvider).add(
+          TrainingRecord.now(
+            game: TrainingGame.nback,
+            score: state.score,
+            level: usedN,
+            durationMs: duration,
+            extra: {
+              'correct': state.correct,
+              'mistakes': state.mistakes,
+              'misses': state.misses,
+              'accuracy': accuracy,
+              'length': state.length,
+            },
+          ),
         );
     int newN = state.n;
     if (accuracy >= 0.8) newN = min(5, newN + 1);

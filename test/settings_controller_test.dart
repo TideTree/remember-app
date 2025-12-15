@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
+import 'package:remember/core/data/training_record.dart';
 import 'package:remember/core/storage.dart';
 import 'package:remember/features/settings/settings_controller.dart';
 
@@ -10,7 +11,7 @@ class _FakeStorage implements Storage {
       : _settings = Map<String, dynamic>.from(initialSettings ?? {});
 
   final Map<String, dynamic> _settings;
-  final List<Map<String, dynamic>> _history = [];
+  final List<TrainingRecord> _history = [];
   final List<String> deletedSettingKeys = [];
 
   @override
@@ -22,28 +23,14 @@ class _FakeStorage implements Storage {
   Map<String, dynamic> get settingsSnapshot => Map.unmodifiable(_settings);
 
   @override
-  Future<void> addHistory({
-    required String game,
-    required int score,
-    required int level,
-    int? durationMs,
-    DateTime? at,
-    Map<String, dynamic>? extra,
-  }) async {
-    _history.add({
-      'game': game,
-      'score': score,
-      'level': level,
-      'durationMs': durationMs,
-      'at': (at ?? DateTime.now()).toIso8601String(),
-      if (extra != null) 'extra': extra,
-    });
+  Future<void> addRecord(TrainingRecord record) async {
+    _history.add(record);
   }
 
   @override
-  List<Map> lastN(int n) {
+  List<TrainingRecord> lastN(int n) {
     final start = (_history.length - n).clamp(0, _history.length);
-    return _history.sublist(start).reversed.map((e) => e).toList();
+    return _history.sublist(start).reversed.toList();
   }
 
   @override

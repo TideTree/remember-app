@@ -7,24 +7,50 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive/hive.dart';
 
+import 'package:remember/core/data/training_record.dart';
+import 'package:remember/core/storage.dart';
 import 'package:remember/main.dart';
 
+class _FakeStorage implements Storage {
+  @override
+  Box get history => throw UnimplementedError();
+
+  @override
+  Box get settings => throw UnimplementedError();
+
+  @override
+  Future<void> addRecord(TrainingRecord record) async {}
+
+  @override
+  List<TrainingRecord> lastN(int n) => const <TrainingRecord>[];
+
+  @override
+  T? getSetting<T>(String key) => null;
+
+  @override
+  Future<void> setSetting<T>(String key, T value) async {}
+
+  @override
+  Future<void> deleteSetting(String key) async {}
+}
+
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('App starts on Home page', (WidgetTester tester) async {
+    final storage = _FakeStorage();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [storageProvider.overrideWithValue(storage)],
+        child: const MyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('首页')),
+      findsOneWidget,
+    );
   });
 }
